@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "benchmark": "MLP-MNIST",
+  "protocol_name": "review_protocol_v2",
+  "seeds": [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034, 2035, 2036, 2037, 2038, 2039, 2040, 2041, 2042, 2043, 2044, 2045],
+  "pairing_rule": "Run STE and DSH for every listed seed with identical data split and settings.",
+  "split": {"split_seed": 1729, "train_size": 55000, "validation_size": 5000, "test_size": 10000},
+  "model_selection": "Maximum validation accuracy; test is not inspected during training.",
+  "test_policy": "Load the validation-selected checkpoint and evaluate the test set exactly once.",
+  "primary_endpoint": "Validation-selected checkpoint test accuracy",
+  "epochs": 500,
+  "optimizer": "Adam",
+  "lr": 0.0004,
+  "lr_scheduler": "constant (paper-matched; no scheduler)",
+  "min_lr": 0.0,
+  "batch_size": 64,
+  "eval_batch_size": 128,
+  "dsh": {"target_layers": ["fc1", "fc2"], "alpha_init": 0.03, "eta": 0.002, "ema_decay": 0.9, "last_layer_eta_multiplier": 0.7},
+  "logged_each_epoch": ["train_loss", "train_accuracy", "validation_loss", "validation_accuracy", "lr_used", "lr_next", "alpha_per_layer", "flip_ema", "cumulative_flips", "repeated_flip_fraction", "gradient_batch_mean_std", "gradient_ema", "gradient_reference", "normalized_gradient", "stability_score", "mask_fraction"]
+}
