@@ -18,6 +18,9 @@ except ImportError:
 
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parents[1]))
+from primary.resume import completed_runs
+
 REPO_CONFIG = {
     "dsh-mlp-mnist": {"trainer": "train_one_run.py", "epochs": 500, "batch": 64, "eval_batch": 128, "lr": 4e-4, "weight_decay": 0.0, "scheduler": "constant", "min_lr": 0.0},
     "dsh-lenet-mnist": {"trainer": "train_one_run.py", "epochs": 500, "batch": 64, "eval_batch": 128, "lr": 4e-4, "weight_decay": 0.0, "scheduler": "constant", "min_lr": 0.0},
@@ -63,16 +66,6 @@ def read_jsonl(path: Path):
 def write_json(path: Path, payload):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-
-
-def is_complete(run_dir: Path, epochs: int, smoke: bool) -> bool:
-    required = [run_dir / "epoch_metrics.jsonl", run_dir / "best_by_validation.pt", run_dir / "test_metrics.json", run_dir / "split_manifest.json", run_dir / "run_manifest.json"]
-    if not all(path.exists() for path in required):
-        return False
-    rows = read_jsonl(required[0])
-    test = read_json(required[2])
-    expected = 2 if smoke else epochs
-    return len(rows) == expected and int(rows[-1]["epoch"]) == expected and int(test.get("test_evaluations", 0)) == 1
 
 
 def command_for(args, surrogate: str, seed: int, run_dir: Path) -> list[str]:
@@ -157,14 +150,15 @@ def markdown(summary) -> str:
 
 def main():
     args = parse_args(); out_dir = args.out_dir.resolve(); out_dir.mkdir(parents=True, exist_ok=True)
+    completed = completed_runs(out_dir, args, ROOT.name)
     config = {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()}
     config.update({"protocol_schema": 2, "pairing": "STE and DSH share seed and fixed split", "test_policy": "one evaluation after validation selection"})
-    write_json(out_dir / "experiment_config.json", config)
     if not args.summary_only:
+        write_json(out_dir / "experiment_config.json", config)
         for seed in args.seeds:
             for surrogate in ("ste", "dsh"):
                 run_dir = out_dir / surrogate / f"seed_{seed}"
-                if is_complete(run_dir, args.epochs, args.smoke) and not args.overwrite:
+                if run_dir in completed:
                     print(f"[skip] {surrogate} seed={seed}"); continue
                 if run_dir.exists():
                     if not (args.overwrite or args.restart_incomplete):

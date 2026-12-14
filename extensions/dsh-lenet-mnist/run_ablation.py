@@ -184,6 +184,12 @@ def main() -> None:
         "primary_endpoint": "one-time test accuracy of validation-selected checkpoint",
         "reference": "full DSH, same seeds, reused from outputs/review_protocol/dsh",
     })
+    for seed in args.seeds:
+        for variant in args.variants:
+            run_dir = out_dir / variant / f"seed_{seed}"
+            if (run_dir / "test_metrics.json").exists():
+                if not is_complete(run_dir, expected_args(args, variant, seed), args.smoke):
+                    raise RuntimeError(f"Existing result failed validation: {run_dir}. Choose a new --out-dir.")
     write_json(out_dir / "experiment_config.json", config)
     for seed in args.seeds:
         for variant in args.variants:
@@ -193,6 +199,8 @@ def main() -> None:
                 print(f"[skip] {variant} seed={seed}")
                 continue
             if run_dir.exists():
+                if (run_dir / "test_metrics.json").exists():
+                    raise RuntimeError(f"Existing result failed validation: {run_dir}. Choose a new --out-dir.")
                 if not (args.restart_incomplete or args.smoke):
                     raise RuntimeError(f"Incomplete run exists: {run_dir}; inspect it or pass --restart-incomplete")
                 shutil.rmtree(run_dir)

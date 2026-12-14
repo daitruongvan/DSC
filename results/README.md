@@ -21,4 +21,10 @@ Run `python scripts/check_results.py` from the repository root. The Table 5 obse
 
 Differences are in percentage points. Tables 6 and 7 use DSC minus comparator; Table 8 uses variant minus default DSC. The `direction` column records this convention.
 
+## Numerical conventions
+
+For Tables 2–5, the archived analyses use SciPy's automatic Wilcoxon method on the original differences without rounding. For accuracy, the verifier also checks ranks using differences in the number of correct predictions out of 10,000. This avoids breaking ties due to floating point subtraction. For the LeNet ablation without EMA, the raw two-sided p value is 0.6250 under the original computation and 0.6875 with integer counts. The Holm adjusted value is 1.0000 in both cases. The archived files retain the original values.
+
+For Tables 6–8 the analysis rounds differences to ten decimal places in percentage points before ranking and enumerates all sign assignments. This preserves ties at the resolution of the test set. See [the experiment guide](../controls/README.md).
+
 Raw datasets, checkpoints, and training logs are not stored in Git.

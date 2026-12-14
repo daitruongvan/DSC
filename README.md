@@ -9,6 +9,7 @@ Dynamic Surrogate Control (DSC) changes the support of the weight surrogate duri
 ```text
 .
 ├── primary/                    # training source used for the 20-seed STE–DSC study
+│   ├── resume.py               # checks existing primary runs before reuse
 │   ├── dsh-mlp-mnist/
 │   ├── dsh-lenet-mnist/
 │   └── dsh-resnet18-cifar10/
@@ -24,16 +25,29 @@ Dynamic Surrogate Control (DSC) changes the support of the weight surrogate duri
 
 The internal key `dsh` is retained in directory names, command-line options, and result files because the experiments were completed before the method was renamed from Dynamic Surrogate Hardening to Dynamic Surrogate Control. Keeping these identifiers unchanged preserves compatibility with the recorded run manifests. In the paper and this README, the method is called DSC.
 
+## Get the code
+
+Use Bash on Linux. Replace `/workspace` with a writable directory if needed.
+
+```bash
+git clone https://github.com/daitruongvan/DSC.git /workspace/dsc-bnn-reproducibility
+cd /workspace/dsc-bnn-reproducibility
+```
+
+Keep the repository layout intact. The primary launchers share the resume and validation utilities; the training and model files are unchanged.
+
 ## Verify the reported results without training
 
 Run these commands from the repository root in a fresh Python environment. No GPU, datasets or checkpoints are required for this check.
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install "numpy>=1.26,<3" "scipy>=1.15,<2"
 python scripts/check_results.py
 ```
 
-The check recomputes paired accuracy statistics for Tables 2–4, prints the nine adjusted diagnostic tests for Table 5 and checks the controls and training cost in Tables 6–9. It uses the [processed observations](results/README.md). For Tables 2–5 the Wilcoxon tests use SciPy's automatic method selection; older SciPy versions can handle ties differently.
+The check recomputes paired accuracy statistics for Tables 2–4, verifies the nine adjusted diagnostic tests in Table 5 and checks the controls and training cost in Tables 6–9. See the [processed observations and numerical conventions](results/README.md).
 
 ## Training requirements
 
@@ -88,7 +102,7 @@ The default data directory is `/workspace/data`. Override it when necessary:
 DATA_ROOT=/path/to/data GPU_ID=0 WORKERS=4 bash scripts/run_review_protocol.sh
 ```
 
-Completed seeds are skipped. An incomplete seed can be restarted without rerunning completed seeds.
+The primary launchers check all requested runs before training. Completed runs must have matching settings, seed and method, a consistent epoch history and the first checkpoint with maximum validation accuracy. Missing test results can be restarted from epoch one with the same settings. Use a new `OUT_DIR` for a different configuration. Do not use `--overwrite` to resume training.
 
 ## Additional experiments
 
@@ -177,6 +191,8 @@ source .venv/bin/activate
 python extensions/validate_protocol_outputs.py \
   --experiment-dir primary/dsh-mlp-mnist/outputs/review_protocol
 ```
+
+The audit expects one STE and one DSC run for every seed from 2026 to 2045 by default. For a subset, pass the exact list, e.g. `--seeds 2026 2027`. Every requested pair must exist exactly once. Use `--include-invalid` only to inspect smoke runs.
 
 Run the no-training checks for the reviewer extensions:
 

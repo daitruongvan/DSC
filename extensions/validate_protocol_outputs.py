@@ -47,9 +47,9 @@ def audit_run(run_dir, include_invalid):
     split = load_json(run_dir / "split_manifest.json")
     test = load_json(run_dir / "test_metrics.json")
     run_args = manifest.get("args", {})
-    if not include_invalid and not manifest.get("protocol_valid", False):
+    if not include_invalid and manifest.get("protocol_valid") is not True:
         errors.append("protocol_valid is false (smoke/incomplete run)")
-    if bool(test.get("protocol_valid")) != bool(manifest.get("protocol_valid")):
+    if test.get("protocol_valid") is not manifest.get("protocol_valid"):
         errors.append("run/test protocol_valid flags disagree")
     if manifest.get("selection_metric") != "validation_accuracy":
         errors.append("checkpoint selection is not validation_accuracy")
@@ -64,6 +64,10 @@ def audit_run(run_dir, include_invalid):
             errors.append(f"test {key} does not match run manifest")
     if split.get("split_seed") != run_args.get("split_seed"):
         errors.append("split seed does not match run manifest")
+    if not isinstance(split.get("indices_sha256"), str) or not split["indices_sha256"]:
+        errors.append("split identity is missing")
+    if not isinstance(test.get("seed"), int) or not isinstance(test.get("surrogate"), str) or not test["surrogate"]:
+        errors.append("missing or invalid seed or method")
 
     rows = []
     with (run_dir / "epoch_metrics.jsonl").open("r", encoding="utf-8") as handle:
@@ -78,6 +82,8 @@ def audit_run(run_dir, include_invalid):
             missing = REQUIRED_EPOCH_KEYS - set(row)
             if missing:
                 errors.append(f"epoch line {line_number} missing {sorted(missing)}")
+            if any(row.get(k) != run_args.get(k) for k in ("seed", "split_seed", "surrogate")):
+                errors.append(f"epoch identity mismatch at line {line_number}")
             if contains_test_key(row):
                 errors.append(f"test information leaked into epoch line {line_number}")
             rows.append(row)
@@ -96,15 +102,13 @@ def audit_run(run_dir, include_invalid):
             selected_row = selected_rows[0]
             if selected_row.get("selected_as_best") is not True:
                 errors.append("selected_epoch is not marked selected_as_best")
-            if abs(
-                float(selected_row["validation"]["accuracy"])
-                - float(test.get("selected_validation_accuracy", float("nan")))
-            ) > 1e-9:
+            if not math.isclose(float(selected_row["validation"]["accuracy"]),
+                                float(test.get("selected_validation_accuracy", "nan")),
+                                rel_tol=0, abs_tol=1e-9):
                 errors.append("selected validation accuracy does not match epoch log")
-            if abs(
-                float(selected_row["validation"]["loss"])
-                - float(test.get("selected_validation_loss", float("nan")))
-            ) > 1e-12:
+            if not math.isclose(float(selected_row["validation"]["loss"]),
+                                float(test.get("selected_validation_loss", "nan")),
+                                rel_tol=0, abs_tol=1e-12):
                 errors.append("selected validation loss does not match epoch log")
         max_accuracy = max(float(row["validation"]["accuracy"]) for row in rows)
         earliest_max_epoch = min(
@@ -115,7 +119,7 @@ def audit_run(run_dir, include_invalid):
         if selected_epoch != earliest_max_epoch:
             errors.append("selected checkpoint is not the earliest maximum-validation-accuracy epoch")
 
-        if test.get("surrogate") == "reste":
+        if test.get("surrogate") == "reste" and len(rows) == expected_epochs:
             try:
                 order_end = float(run_args["reste_o_end"])
                 threshold = float(run_args["reste_threshold"])
@@ -166,7 +170,7 @@ def main():
     )
     parser.add_argument(
         "--seeds", nargs="+", type=int,
-        help="Optional seed subset used for pairing checks (for ReSTE: 2026 through 2035).",
+        help="Require all listed seeds. Default: 2026–2045, or observed seeds with --include-invalid.",
     )
     parser.add_argument(
         "--include-invalid", action="store_true",
@@ -174,7 +178,11 @@ def main():
     )
     args = parser.parse_args()
 
-    run_dirs = sorted({path.parent for path in args.experiment_dir.rglob("test_metrics.json")})
+    if args.seeds and len(set(args.seeds)) != len(args.seeds):
+        parser.error("--seeds must be unique")
+    expected = set(args.seeds or ([] if args.include_invalid else range(2026, 2046)))
+    run_dirs = sorted({path.parent for name in ("run_manifest.json", "test_metrics.json")
+                       for path in args.experiment_dir.rglob(name)})
     if not run_dirs:
         print(f"FAIL: no runs found below {args.experiment_dir}")
         return 2
@@ -182,12 +190,15 @@ def main():
     identities = []
     failures = 0
     for run_dir in run_dirs:
-        identity, errors = audit_run(run_dir, args.include_invalid)
+        try:
+            identity, errors = audit_run(run_dir, args.include_invalid)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            identity, errors = None, [f"invalid run data: {exc}"]
         print(f"{'PASS' if not errors else 'FAIL'}: {run_dir}")
         for error in errors:
             print(f"  - {error}")
         failures += bool(errors)
-        if identity is not None and (args.seeds is None or identity["seed"] in set(args.seeds)):
+        if not errors and identity is not None and (args.seeds is None or identity["seed"] in expected):
             identities.append(identity)
 
     required_methods = set(args.required_methods)
@@ -196,7 +207,18 @@ def main():
 
     by_seed = defaultdict(dict)
     for identity in identities:
-        by_seed[identity["seed"]][identity["surrogate"]] = identity
+        seed, method = identity["seed"], identity["surrogate"]
+        if method in by_seed[seed]:
+            print(f"FAIL: duplicate run for seed {seed}, method {method}")
+            failures += 1
+        by_seed[seed][method] = identity
+    missing_seeds = expected.difference(by_seed)
+    if missing_seeds:
+        print(f"FAIL: missing seeds {sorted(missing_seeds)}")
+        failures += 1
+    if expected and set(by_seed) - expected:
+        print(f"FAIL: unexpected seeds {sorted(set(by_seed) - expected)}")
+        failures += 1
     complete_pairs = 0
     for seed, pair in sorted(by_seed.items()):
         if not required_methods.issubset(pair):

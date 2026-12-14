@@ -255,10 +255,20 @@ def markdown(summary) -> str:
 
 def main():
     args = parse_args(); out_dir = args.out_dir.resolve(); out_dir.mkdir(parents=True, exist_ok=True)
+    if len(set(args.seeds)) != len(args.seeds) or len(set(args.surrogates)) != len(args.surrogates):
+        raise ValueError("Seeds and methods must be unique")
     config = {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()}
     config.update({"protocol_schema": 2, "pairing": "STE and DSH share seed and fixed split", "test_policy": "one evaluation after validation selection"})
-    write_json(out_dir / "experiment_config.json", config)
+    if not args.overwrite and not args.summary_only:
+        for seed in args.seeds:
+            for surrogate in args.surrogates:
+                run_dir = out_dir / surrogate / f"seed_{seed}"
+                if (run_dir / "test_metrics.json").exists():
+                    expected = expected_run_args(args, surrogate, seed)
+                    if not is_complete(run_dir, args.epochs, args.smoke, expected):
+                        raise RuntimeError(f"Existing result failed validation: {run_dir}. Choose a new --out-dir.")
     if not args.summary_only:
+        write_json(out_dir / "experiment_config.json", config)
         for seed in args.seeds:
             for surrogate in args.surrogates:
                 run_dir = out_dir / surrogate / f"seed_{seed}"
@@ -266,6 +276,8 @@ def main():
                 if is_complete(run_dir, args.epochs, args.smoke, expected_args) and not args.overwrite:
                     print(f"[skip] {surrogate} seed={seed}"); continue
                 if run_dir.exists():
+                    if not args.overwrite and (run_dir / "test_metrics.json").exists():
+                        raise RuntimeError(f"Existing result failed validation: {run_dir}. Choose a new --out-dir.")
                     if not (args.overwrite or args.restart_incomplete):
                         raise RuntimeError(f"Incomplete run exists: {run_dir}; inspect it or pass --restart-incomplete")
                     shutil.rmtree(run_dir)

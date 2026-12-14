@@ -42,6 +42,7 @@ def verify_family(data, summaries, names, comparator, n):
     if len(rows) != n * len(names) or sorted(r[group] for r in summary) != sorted(names):
         raise ValueError(f'Unexpected groups or row count: {data}')
     tests = []
+    count_tests = []
     for row in summary:
         pairs = sorted((r for r in rows if r[group] == row[group]), key=lambda r: int(r['seed']))
         if [int(r['seed']) for r in pairs] != list(range(2026, 2026 + n)):
@@ -66,7 +67,15 @@ def verify_family(data, summaries, names, comparator, n):
         p = stats.wilcoxon(delta, method='auto').pvalue
         check(row, 'wilcoxon_p', p)
         tests.append((p, row))
+        # Also rank at the 0.01 pp resolution of a 10,000-example test set.
+        counts = [round(x * 100) - round(y * 100) for x, y in zip(a, b)]
+        count_p = stats.wilcoxon(counts, method='auto').pvalue
+        count_tests.append((count_p, row))
+        if not math.isclose(p, count_p, abs_tol=1e-12):
+            print(f"{data} {row[group]}: raw p = {p:.8g}, integer-count p = {count_p:.8g}")
     for row, adjusted in holm(tests):
+        check(row, 'wilcoxon_holm_p', adjusted)
+    for row, adjusted in holm(count_tests):
         check(row, 'wilcoxon_holm_p', adjusted)
     print(f'Verified {len(rows)} pairs: {data}', flush=True)
 
@@ -94,8 +103,17 @@ def verify_diagnostics():
             p = stats.wilcoxon(a, b, method='auto').pvalue
             check(row, 'wilcoxon_p', p)
             tests.append((p, row))
+    reported = {
+        ('ResNet18--CIFAR-10', 'flip_ema'): '0.0008',
+        ('ResNet18--CIFAR-10', 'grad_ema'): '0.0042',
+        ('ResNet18--CIFAR-10', 'repeated_flip_frac'): '0.0003',
+    }
     for row, adjusted in holm(tests):
-        print(row['benchmark'], row['metric'], f'Holm p = {adjusted:.8g}', flush=True)
+        key = row['benchmark'], row['metric']
+        display = '<0.0001' if adjusted < 0.0001 else f'{adjusted:.4f}'
+        if display != reported.get(key, '<0.0001'):
+            raise ValueError(f'Table 5 mismatch for {key}: {display}')
+        print(*key, f'Holm p = {adjusted:.8g}', flush=True)
 
 
 if __name__ == '__main__':
