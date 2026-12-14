@@ -8,6 +8,8 @@ This directory contains the small derived files used to prepare the revised manu
 - `ablation/`: five-seed LeNet component ablation
 - [controls/](controls/): boundary diagnostics and Tables 6–9. See [training and analysis](../controls/README.md).
 
+Run `python scripts/check_results.py` from the repository root. The Table 5 observations are in [main/diagnostics_per_seed.csv](main/diagnostics_per_seed.csv). Each row averages epochs 451–500 for one method, model and seed. For repeated flips this is the mean of cumulative fractions, not a count restricted to the last 50 epochs. The check applies Holm correction to the nine model and metric comparisons shown in Table 5 only.
+
 | File in `controls/` | Contents |
 |---|---|
 | `boundary_means.csv` | Per-seed mean boundary over epochs 451–500 for each target layer (Section V-G) |

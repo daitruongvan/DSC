@@ -17,13 +17,25 @@ Dynamic Surrogate Control (DSC) changes the support of the weight surrogate duri
 │   ├── dsh-lenet-mnist/
 │   └── dsh-resnet18-cifar10/
 ├── controls/                   # linear schedules, fixed windows, sensitivity and timing
+├── run_round3_*.sh             # fixed windows, independent linear schedule and queue
 ├── results/                    # processed per-seed results and statistical summaries
 └── scripts/                    # repository-level setup and checks
 ```
 
 The internal key `dsh` is retained in directory names, command-line options, and result files because the experiments were completed before the method was renamed from Dynamic Surrogate Hardening to Dynamic Surrogate Control. Keeping these identifiers unchanged preserves compatibility with the recorded run manifests. In the paper and this README, the method is called DSC.
 
-## Requirements
+## Verify the reported results without training
+
+Run these commands from the repository root in a fresh Python environment. No GPU, datasets or checkpoints are required for this check.
+
+```bash
+python -m pip install "numpy>=1.26,<3" "scipy>=1.15,<2"
+python scripts/check_results.py
+```
+
+The check recomputes paired accuracy statistics for Tables 2–4, prints the nine adjusted diagnostic tests for Table 5 and checks the controls and training cost in Tables 6–9. It uses the [processed observations](results/README.md). For Tables 2–5 the Wilcoxon tests use SciPy's automatic method selection; older SciPy versions can handle ties differently.
+
+## Training requirements
 
 - Ubuntu 22.04 or a compatible Linux distribution
 - Python 3.10.12
@@ -39,6 +51,7 @@ The commands below assume that the repository is located at `/workspace/dsc-bnn-
 ```bash
 cd /workspace/dsc-bnn-reproducibility
 bash scripts/setup_env.sh
+source .venv/bin/activate
 ```
 
 `TORCH_INDEX_URL` may be changed when another supported CUDA wheel index is required.
@@ -81,14 +94,34 @@ Completed seeds are skipped. An incomplete seed can be restarted without rerunni
 
 ### Surrogate windows, sensitivity and training cost (Tables 6–9)
 
-From the repository root, reproduce the reported summaries without a GPU, datasets or checkpoints:
+To check just the additional comparisons from the repository root:
 
 ```bash
-python -m pip install "numpy>=1.26,<3" "scipy>=1.11,<2"
 python controls/analyze.py --check
 ```
 
 See [the experiment guide](controls/README.md) for training commands, schedule definitions and the statistical protocol. [Processed results](results/controls/) include the individual seeds and the measured epochs for each timing repeat.
+
+The following scripts run from the repository root. Preview one model's 40 fixed and 10 independent linear runs without starting training:
+
+```bash
+MODEL=mlp bash run_round3_queue.sh --dry-run
+```
+
+For the full protocol, first verify the fixed 1.0 boundary on MLP. The reference run selected epoch 10 and achieved 95.75% test accuracy. If the check fails, inspect the environment before running the other jobs.
+
+```bash
+MODEL=mlp GPU_ID=0 ALPHAS=1.0 SEEDS=2026 DATA_ROOT=/workspace/data bash run_round3_fixed_alpha.sh
+```
+
+Run each model on its assigned machine. Use GPU_ID=0 for a single visible GPU.
+
+```bash
+MODEL=mlp GPU_ID=0 DATA_ROOT=/workspace/data bash run_round3_queue.sh
+MODEL=lenet GPU_ID=0 DATA_ROOT=/workspace/data bash run_round3_queue.sh
+```
+
+To run just one job, substitute [run_round3_fixed_alpha.sh](run_round3_fixed_alpha.sh) or [run_round3_linear.sh](run_round3_linear.sh) for the queue script. The matched schedule, sensitivity and timing experiments use [separate jobs](controls/README.md#run-training).
 
 ### ReSTE comparison
 
@@ -120,7 +153,7 @@ The ablation includes flip-only, gradient-only, additive score, no EMA, no refer
 
 ## Output structure
 
-Each completed run contains:
+Each completed run produced by a launcher contains:
 
 ```text
 seed_*/
@@ -136,9 +169,11 @@ seed_*/
 
 ## Validation and analysis
 
-Validate a primary experiment:
+Return to the repository root and activate the environment before running the checks. Validate a primary experiment:
 
 ```bash
+cd /workspace/dsc-bnn-reproducibility
+source .venv/bin/activate
 python extensions/validate_protocol_outputs.py \
   --experiment-dir primary/dsh-mlp-mnist/outputs/review_protocol
 ```

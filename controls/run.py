@@ -44,7 +44,16 @@ def launch(args, run, model, family, seed, eta, alpha, method='dsh'):
     if args.smoke:
         cmd += ['--no-cuda', '--limit-train-batches', 1, '--limit-eval-batches', 1]
     print('Starting:', run, flush=True)
-    subprocess.run([sys.executable, '-u', *map(str, cmd)], check=True)
+    run.mkdir(parents=True, exist_ok=False)
+    with (run / 'train.log').open('w', encoding='utf-8') as log:
+        with subprocess.Popen([sys.executable, '-u', *map(str, cmd)], stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, errors='replace') as child:
+            for line in child.stdout:
+                log.write(line)
+                log.flush()
+                print(line, end='', flush=True)
+            if child.wait():
+                raise SystemExit(f"Training failed. See {run / 'train.log'}")
     test = read(run / 'test_metrics.json')
     if test['protocol_valid'] == args.smoke or test['test_evaluations'] != 1:
         raise RuntimeError(f'Invalid run: {run}')

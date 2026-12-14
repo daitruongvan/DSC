@@ -60,7 +60,17 @@ for model in mlp lenet resnet18; do
 done
 ```
 
-The launcher skips completed runs and stops on incomplete runs. Use `--outputs` to choose a fresh root. Do not run simultaneous timing jobs on the same GPU. Timing uses seed 2026, one warmup epoch and 20 measured epochs per run. STE runs first in pairs 1 and 3; DSC runs first in pair 2. The summary averages the three paired percentage changes in mean epoch time and the three differences in peak allocated memory. These are observations on the recorded machines, not portable timing targets.
+The launcher skips completed runs and stops on incomplete runs. Use `--outputs` to choose a fresh root. Each run writes `train.log`, `epoch_metrics.jsonl` and `test_metrics.json` in its run directory.
+
+The [root scripts](../README.md#additional-experiments) call the same launcher. Use `MODEL=mlp` or `MODEL=lenet`, `GPU_ID` and `DATA_ROOT`. The default interpreter is `.venv/bin/python` if present, otherwise `python3`. Override it with `PYTHON_BIN`. Leave `ALPHAS` and `SEEDS` unset except for the MLP identity check. The queue stops if a job fails. Both the scripts and Python commands use the same output layout:
+
+```text
+outputs/controls/<model>/alpha_0p1/seed_2026/
+outputs/controls/<model>/linear_0p03_to_1/seed_2026/
+outputs/controls/<model>/timing/repeat_1/ste/
+```
+
+Do not run simultaneous timing jobs on the same GPU. Timing uses seed 2026, one warmup epoch and 20 measured epochs per run. STE runs first in pairs 1 and 3; DSC runs first in pair 2. The summary averages the three paired percentage changes in mean epoch time and the three differences in peak allocated memory. These are observations on the recorded machines, not portable timing targets.
 
 ## Analyze new runs
 
@@ -72,7 +82,7 @@ python controls/analyze.py --input outputs/observations --save outputs/summaries
 Use new destination directories. Collection expects all 160 accuracy and 18 timing runs. The comparison uses the published DSC baseline. To reconstruct the reference endpoints and the diagnostic means separately after running all primary models with their default output paths:
 
 ```bash
-python controls/boundaries.py --primary primary --destination outputs/boundaries
+python controls/boundaries.py --primary primary --diagnostics --destination outputs/boundaries
 ```
 
 The analysis reports pointwise 95% paired Student t intervals. Exact two-sided signed-rank tests omit zeros, use average ranks for ties and enumerate all sign assignments. Holm correction is applied separately to each linear schedule (two comparisons each), the eight fixed windows and the four sensitivity variants. The difference is DSC minus comparator in Tables 6–7 and variant minus default DSC in Table 8.
