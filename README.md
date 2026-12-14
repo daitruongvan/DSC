@@ -16,6 +16,7 @@ Dynamic Surrogate Control (DSC) changes the support of the weight surrogate duri
 │   ├── dsh-mlp-mnist/
 │   ├── dsh-lenet-mnist/
 │   └── dsh-resnet18-cifar10/
+├── controls/                   # linear schedules, fixed windows, sensitivity and timing
 ├── results/                    # processed per-seed results and statistical summaries
 └── scripts/                    # repository-level setup and checks
 ```
@@ -76,9 +77,18 @@ DATA_ROOT=/path/to/data GPU_ID=0 WORKERS=4 bash scripts/run_review_protocol.sh
 
 Completed seeds are skipped. An incomplete seed can be restarted without rerunning completed seeds.
 
-## Reviewer-requested experiments
+## Additional experiments
 
-The `extensions/` snapshot contains the additional experiments reported in the revised manuscript.
+### Surrogate windows, sensitivity and training cost (Tables 6–9)
+
+From the repository root, reproduce the reported summaries without a GPU, datasets or checkpoints:
+
+```bash
+python -m pip install "numpy>=1.26,<3" "scipy>=1.11,<2"
+python controls/analyze.py --check
+```
+
+See [the experiment guide](controls/README.md) for training commands, schedule definitions and the statistical protocol. [Processed results](results/controls/) include the individual seeds and the measured epochs for each timing repeat.
 
 ### ReSTE comparison
 

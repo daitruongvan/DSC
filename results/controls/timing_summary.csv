@@ -1,0 +1,4 @@
+model,gpu,repeats,time_increase_pct,extra_peak_MiB
+mlp,NVIDIA GeForce RTX 3070,3,3.67,4.507
+lenet,NVIDIA GeForce RTX 3070 Ti,3,10.81,2.350
+resnet18,NVIDIA GeForce RTX 4090,3,0.89,0.020

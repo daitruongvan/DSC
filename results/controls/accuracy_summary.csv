@@ -1,0 +1,17 @@
+table,model,family,variant,n,dsc_mean,variant_mean,direction,delta_pp,ci_low_pp,ci_high_pp,exact_p,holm_p
+6,mlp,matched,linear_matched,10,96.184,96.081,DSC-variant,+0.1030,-0.0203,0.2263,0.09765625,0.1953
+6,mlp,linear,linear_0p03_to_1,10,96.184,95.922,DSC-variant,+0.2620,0.0611,0.4629,0.005859375,0.0117
+6,lenet,matched,linear_matched,10,98.384,98.347,DSC-variant,+0.0370,-0.0266,0.1006,0.1875,0.1953
+6,lenet,linear,linear_0p03_to_1,10,98.384,98.219,DSC-variant,+0.1650,0.0648,0.2652,0.015625,0.0156
+7,mlp,fixed,alpha_0p1,10,96.184,96.124,DSC-variant,+0.0600,-0.0697,0.1897,0.30859375,0.6172
+7,mlp,fixed,alpha_0p2,10,96.184,95.547,DSC-variant,+0.6370,0.4465,0.8275,0.001953125,0.0156
+7,mlp,fixed,alpha_0p3,10,96.184,95.506,DSC-variant,+0.6780,0.5151,0.8409,0.001953125,0.0156
+7,mlp,fixed,alpha_0p5,10,96.184,95.348,DSC-variant,+0.8360,0.6604,1.0116,0.001953125,0.0156
+7,lenet,fixed,alpha_0p1,10,98.384,98.557,DSC-variant,-0.1730,-0.2282,-0.1178,0.001953125,0.0156
+7,lenet,fixed,alpha_0p2,10,98.384,98.490,DSC-variant,-0.1060,-0.1610,-0.0510,0.00390625,0.0156
+7,lenet,fixed,alpha_0p3,10,98.384,98.377,DSC-variant,+0.0070,-0.0827,0.0967,1.0,1.0000
+7,lenet,fixed,alpha_0p5,10,98.384,98.194,DSC-variant,+0.1900,0.1335,0.2465,0.001953125,0.0156
+8,lenet,sensitivity,eta_0p001,10,98.384,98.354,variant-DSC,-0.0300,-0.1208,0.0608,0.4921875,1.0000
+8,lenet,sensitivity,eta_0p004,10,98.384,98.257,variant-DSC,-0.1270,-0.2225,-0.0315,0.037109375,0.1484
+8,lenet,sensitivity,alpha_init_0p01,10,98.384,98.340,variant-DSC,-0.0440,-0.1602,0.0722,0.984375,1.0000
+8,lenet,sensitivity,alpha_init_0p1,10,98.384,98.351,variant-DSC,-0.0330,-0.1257,0.0597,0.443359375,1.0000
